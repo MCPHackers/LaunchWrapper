@@ -18,6 +18,7 @@ public class HttpSkin implements Skin {
 	public InputStream getData() throws IOException {
 		HttpURLConnection httpConnection = (HttpURLConnection)openDirectConnection(new URL(getURL()));
 		if (httpConnection.getResponseCode() != 200) {
+			httpConnection.disconnect();
 			return null;
 		}
 		return httpConnection.getInputStream();

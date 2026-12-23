@@ -40,6 +40,13 @@ public class SkinRequests {
 		INSTANCE = this;
 	}
 
+	SkinRequests(File assetsDir, List<SkinOption> options, SkinFormat format, List<SkinProvider> providers) {
+		this.assetsDir = assetsDir;
+		this.skinOptions = options;
+		this.skinFormat = format;
+		this.providers.addAll(providers);
+	}
+
 	private static SkinProvider getSkinProvider(String name, File gameDir) {
 		if (name == null) {
 			return null;
@@ -85,29 +92,32 @@ public class SkinRequests {
 					skinData = Util.readStream(skinStream);
 				}
 			}
+			if (skinData == null) {
+				return null;
+			}
 			String newHash = Util.getSHA256(new ByteArrayInputStream(skinData));
 			if (newHash != null) {
 				hash = newHash;
 			}
-		} catch (IOException e) {
+		} catch (IOException exception) {
 			return null;
 		}
-		if (hash == null) {
+		File cachedFile = getCachedSkinFile(hash);
+		if (cachedFile == null) {
 			return null;
 		}
-		File f = new File(assetsDir, "skins/" + hash.substring(0, 2) + "/" + hash);
-		if (f.isFile() && f.canRead()) {
-			return new LocalSkin(f, skin.isSlim());
+		if (cachedFile.isFile() && cachedFile.canRead()) {
+			return new LocalSkin(cachedFile, skin.isSlim());
 		}
-		File dir = f.getParentFile();
-		if (dir != null) {
-			dir.mkdirs();
+		File directory = cachedFile.getParentFile();
+		if (directory != null) {
+			directory.mkdirs();
 		}
-		f.delete();
+		cachedFile.delete();
 		try {
-			Util.copyStream(new ByteArrayInputStream(skinData), new FileOutputStream(f));
-			return new LocalSkin(f, skin.isSlim());
-		} catch (IOException e) {
+			Util.copyStream(new ByteArrayInputStream(skinData), new FileOutputStream(cachedFile));
+			return new LocalSkin(cachedFile, skin.isSlim());
+		} catch (IOException exception) {
 			return null;
 		}
 	}
@@ -118,23 +128,59 @@ public class SkinRequests {
 		}
 		for (SkinProvider provider : providers) {
 			Skin skin = provider.getSkin(id, username, type);
-			try {
-				if (skin == null || skin.getData() == null) {
-					continue;
-				}
-			} catch (IOException e) {
+			if (skin == null) {
 				continue;
 			}
-			String hash = skin.getSHA256();
-			if (hash != null) {
-				File f = new File(assetsDir, "skins/" + hash.substring(0, 2) + "/" + hash);
-				if (f.isFile() && f.canRead()) {
-					return new LocalSkin(f, skin.isSlim());
-				}
+			File cachedFile = getCachedSkinFile(skin.getSHA256());
+			if (cachedFile != null && cachedFile.isFile() && cachedFile.canRead()) {
+				return new LocalSkin(cachedFile, skin.isSlim());
 			}
-			return skin;
+			byte[] data;
+			try {
+				InputStream stream = skin.getData();
+				if (stream == null) {
+					continue;
+				}
+				data = Util.readStream(stream);
+			} catch (IOException exception) {
+				continue;
+			}
+			return new BufferedSkin(skin, data);
 		}
 		return null;
+	}
+
+	private File getCachedSkinFile(String hash) {
+		if (hash == null || hash.length() < 2) {
+			return null;
+		}
+		return new File(assetsDir, "skins/" + hash.substring(0, 2) + "/" + hash);
+	}
+
+	private static final class BufferedSkin implements Skin {
+		private final Skin delegate;
+		private final byte[] data;
+
+		private BufferedSkin(Skin delegate, byte[] data) {
+			this.delegate = delegate;
+			this.data = data;
+		}
+
+		public String getSHA256() {
+			return delegate.getSHA256();
+		}
+
+		public InputStream getData() {
+			return new ByteArrayInputStream(data);
+		}
+
+		public String getURL() {
+			return delegate.getURL();
+		}
+
+		public boolean isSlim() {
+			return delegate.isSlim();
+		}
 	}
 
 	public byte[] getConvertedSkin(String id, String username, SkinTexture type) {
@@ -144,19 +190,26 @@ public class SkinRequests {
 		}
 		try {
 			return (type == SkinTexture.SKIN ? convertSkin(skin) : convertCape(skin));
-		} catch (IOException e) {
-			e.printStackTrace();
+		} catch (IOException exception) {
+			exception.printStackTrace();
 			return null;
 		}
 	}
 
 	private byte[] convertCape(Skin skin) throws IOException {
-		// Capes are always 64x32
-		return Util.readStream(skin.getData());
+		InputStream stream = skin.getData();
+		if (stream == null) {
+			return null;
+		}
+		return Util.readStream(stream);
 	}
 
 	private byte[] convertSkin(Skin skin) throws IOException {
-		byte[] data = Util.readStream(skin.getData());
+		InputStream stream = skin.getData();
+		if (stream == null) {
+			return null;
+		}
+		byte[] data = Util.readStream(stream);
 		if (data == null) {
 			return null;
 		}
