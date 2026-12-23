@@ -199,6 +199,9 @@ public class MojangSkinProvider implements SkinProvider {
 
 		public String getSHA256() {
 			String skinURLstr = profile.textures.get(type);
+			if (skinURLstr == null) {
+				return null;
+			}
 			return skinURLstr.substring(skinURLstr.lastIndexOf('/') + 1).replaceFirst("\\.png$", "");
 		}
 

@@ -70,25 +70,32 @@ public final class Util {
 	public static byte[] readStream(InputStream stream) throws IOException {
 		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 
-		int nRead;
+		int bytesRead;
 		byte[] data = new byte[16384];
 
-		while ((nRead = stream.read(data, 0, data.length)) != -1) {
-			buffer.write(data, 0, nRead);
+		try {
+			while ((bytesRead = stream.read(data, 0, data.length)) != -1) {
+				buffer.write(data, 0, bytesRead);
+			}
+		} finally {
+			closeSilently(stream);
 		}
-		stream.close();
 		return buffer.toByteArray();
 	}
 
-	public static void copyStream(InputStream stream1, OutputStream stream2) throws IOException {
-		int nRead;
+	public static void copyStream(InputStream inputStream, OutputStream outputStream) throws IOException {
+		int bytesRead;
 		byte[] data = new byte[16384];
 
-		while ((nRead = stream1.read(data, 0, data.length)) != -1) {
-			stream2.write(data, 0, nRead);
+		try {
+			while ((bytesRead = inputStream.read(data, 0, data.length)) != -1) {
+				outputStream.write(data, 0, bytesRead);
+			}
+			outputStream.close();
+		} finally {
+			closeSilently(inputStream);
+			closeSilently(outputStream);
 		}
-		stream1.close();
-		stream2.close();
 	}
 
 	public static String getSHA256(InputStream is) throws IOException {

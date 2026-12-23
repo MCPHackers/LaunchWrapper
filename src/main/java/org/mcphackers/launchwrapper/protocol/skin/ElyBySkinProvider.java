@@ -64,12 +64,16 @@ public class ElyBySkinProvider implements SkinProvider {
 		}
 
 		public String getSHA256() {
+			if (url == null) {
+				return null;
+			}
 			return url.substring(url.lastIndexOf('/') + 1).replaceFirst("\\.png$", "");
 		}
 
 		public InputStream getData() throws IOException {
 			HttpURLConnection connection = (HttpURLConnection)openDirectConnection(new URL(url));
 			if (connection.getResponseCode() != 200) {
+				connection.disconnect();
 				return null;
 			}
 			return connection.getInputStream();
